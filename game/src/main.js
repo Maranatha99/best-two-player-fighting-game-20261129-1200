@@ -1,12 +1,15 @@
-// Boot and the one loop: input is read every frame, the world advances in fixed 1/60 s steps
-// (several in a slow frame, none in a fast one), and the renderer paints what is there. The game
-// moves between four screens: title, play, paused and game over.
+// Boot and the one loop for Silat Arena: input is read every frame, the world
+// advances in fixed 1/60 s steps (several in a slow frame, none in a fast one),
+// and the renderer paints what is there. The game moves between four screens:
+// title, fight, paused and match over. A round that ends shows its banner,
+// then the next round starts; a match that ends shows the winner.
 //
-// ?seed=N fixes the falling pattern. ?shot=start|play|end (with &seed=N) stages that scene
-// instead of running the loop, paints it twice and sets window.__shotReady for a screenshot.
-import { BEST_KEY, LIVES, STEP } from './config.js';
+// ?seed=N fixes the fight's randomness. ?shot=start|play|special|end (with
+// &seed=N) stages that scene instead of running the loop, paints it twice and
+// sets window.__shotReady for a screenshot.
+import { STEP } from './config.js';
 import { createRandom } from './random.js';
-import { createWorld, EVENT_HIT, EVENT_OVER } from './world.js';
+import { createWorld, EVENT_KO, EVENT_MATCH, EVENT_ROUND } from './world.js';
 import { ACTION_CONFIRM, ACTION_PAUSE, createInput } from './input.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 import { stageShot } from './shots.js';
@@ -24,27 +27,11 @@ const status = document.getElementById('status');
 const world = createWorld(createRandom(seed));
 const renderer = createRenderer(canvas);
 
-function readBest() {
-  try {
-    return Number.parseInt(window.localStorage.getItem(BEST_KEY) ?? '0', 10) || 0;
-  } catch {
-    return 0;
-  }
-}
-
-function saveBest(value) {
-  try {
-    window.localStorage.setItem(BEST_KEY, String(value));
-  } catch {
-    // Storage can be off (private windows): the best score then lasts this visit only.
-  }
-}
-
 function runShot(name) {
-  const scene = stageShot(name, world);
+  const scene = stageShot(name, world, createRandom(seed));
   let painted = 0;
   function paint() {
-    renderer.draw(world.state, scene.screen, scene.best);
+    renderer.draw(world.state, scene.screen, { winner: scene.winner });
     painted += 1;
     if (painted < 2) requestAnimationFrame(paint);
     else window.__shotReady = true;
@@ -55,51 +42,53 @@ function runShot(name) {
 function runGame() {
   const input = createInput(canvas);
   let screen = SCREEN_TITLE;
-  let best = readBest();
   let accumulator = 0;
   let last = performance.now();
 
-  // Screen readers (and anyone watching the page's text) hear the screen changes and each hit.
+  // Screen readers (and anyone watching the page's text) hear the screen changes and each K.O.
   function announce(message) {
     status.textContent = message;
   }
 
-  function startGame() {
+  function startMatch() {
     world.reset();
     accumulator = 0;
     screen = SCREEN_PLAY;
-    announce(`Playing. ${LIVES} lives.`);
+    announce('Bertarung! Garuda melawan Komodo. Ronde 1, 60 detik.');
   }
 
-  function endGame() {
+  function endMatch() {
     screen = SCREEN_OVER;
-    if (world.state.score > best) {
-      best = world.state.score;
-      saveBest(best);
-    }
-    announce(`Game over. Score ${world.state.score}. Best ${best}.`);
+    const winner = world.state.fighters[world.state.matchWinner];
+    announce(`${winner.def.name} memenangkan pertarungan!`);
   }
 
   function handleActions() {
     const actions = input.takeActions();
-    if (actions & ACTION_CONFIRM && (screen === SCREEN_TITLE || screen === SCREEN_OVER)) startGame();
+    if (actions & ACTION_CONFIRM && (screen === SCREEN_TITLE || screen === SCREEN_OVER)) startMatch();
     else if (actions & ACTION_PAUSE && screen === SCREEN_PLAY) {
       screen = SCREEN_PAUSED;
-      announce('Paused.');
+      announce('Jeda.');
     } else if (actions & (ACTION_PAUSE | ACTION_CONFIRM) && screen === SCREEN_PAUSED) {
       screen = SCREEN_PLAY;
-      announce('Playing.');
+      announce('Lanjut bertarung.');
     }
   }
 
   function step() {
     if (screen === SCREEN_TITLE) {
-      world.step(STEP, 0, true);
+      // The title screen's backdrop: time passes so the fighters sway, but the
+      // round clock never runs behind the title.
+      const idle = { move: 0, jump: false, block: false, punch: false, kick: false, special: false };
+      world.step(STEP, [idle, idle], true);
       return;
     }
-    const events = world.step(STEP, input.direction(), false);
-    if (events & EVENT_OVER) endGame();
-    else if (events & EVENT_HIT) announce(world.state.lives === 1 ? 'Hit. 1 life left.' : `Hit. ${world.state.lives} lives left.`);
+    const intents = input.players();
+    const events = world.step(STEP, intents);
+    input.clearPresses();
+    if (events & EVENT_MATCH) endMatch();
+    else if (events & EVENT_KO) announce(`${world.state.fighters[world.state.roundWinner].def.name} K.O. ronde ${world.state.round}!`);
+    else if (events & EVENT_ROUND) announce(`Ronde ${world.state.round} selesai.`);
   }
 
   function frame(now) {
@@ -115,18 +104,18 @@ function runGame() {
     } else {
       accumulator = 0;
     }
-    renderer.draw(world.state, screen, best);
+    renderer.draw(world.state, screen, { winner: world.state.matchWinner });
   }
 
-  // Leaving the tab pauses a running game rather than letting blocks fall unseen.
+  // Leaving the tab pauses a running fight rather than letting the clock run unseen.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && screen === SCREEN_PLAY) {
       screen = SCREEN_PAUSED;
-      announce('Paused.');
+      announce('Jeda.');
     }
   });
 
-  announce('Block Dodger. Press Space or click to start.');
+  announce('Silat Arena: Garuda melawan Komodo. Tekan Spasi atau klik untuk mulai.');
   requestAnimationFrame(frame);
 }
 

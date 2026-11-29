@@ -1,61 +1,103 @@
-// Every tuning number and colour in one place. The playfield is a fixed 1280x720 logical area;
-// the renderer scales it to the window, so no rule below depends on the screen size.
+// Silat Arena: every number that tunes the fight lives here, so a balance tweak
+// never means hunting through the rules or the drawing code. The arena is a
+// fixed 1280x720 logical stage; the renderer stretches it to the window.
 
-export const FIELD = { width: 1280, height: 720, groundY: 664 };
+export const FIELD = { width: 1280, height: 720, groundY: 620 };
 
-/** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
+/** Fixed simulation step: 60 updates a second, whatever the display does. */
 export const STEP = 1 / 60;
 
-export const PLAYER = {
-  width: 72,
-  height: 24,
-  speed: 560,
-  invulnerable: 1.5,
+/** Seconds on the round clock, and rounds needed to take the match. */
+export const ROUND_TIME = 60;
+export const ROUNDS_TO_WIN = 2;
+
+/** How long the K.O. banner and the round-winner panel stay up, in seconds. */
+export const ROUND_END_PAUSE = 2.4;
+export const MATCH_END_PAUSE = 3.2;
+
+export const FIGHTER = {
+  width: 64,
+  height: 150,
+  walkSpeed: 320,
+  jumpSpeed: 780,
+  gravity: 2400,
+  maxHp: 100,
 };
 
-export const LIVES = 3;
-
-export const BLOCK = {
-  minWidth: 40,
-  maxWidth: 110,
-  height: 36,
-  speed: 240,
-  speedPerLevel: 30,
-  speedJitter: 90,
-  interval: 0.55,
-  intervalScale: 0.88,
-  minInterval: 0.14,
-  dodgePoints: 1,
+/**
+ * The three moves. Each one trades reach for speed: the punch is quick and
+ * short, the kick reaches further and hits harder but leaves you open longer,
+ * and the special (jurus) lunges far with the biggest damage and the longest
+ * recovery plus a cooldown, so it has to be earned, not spammed.
+ */
+export const MOVES = {
+  punch: { damage: 6, reach: 78, startup: 0.07, active: 0.08, recovery: 0.16, lunge: 60, chip: 1 },
+  kick: { damage: 10, reach: 118, startup: 0.13, active: 0.1, recovery: 0.3, lunge: 110, chip: 2 },
+  special: { damage: 16, reach: 138, startup: 0.23, active: 0.12, recovery: 0.5, lunge: 260, chip: 4, cooldown: 3 },
 };
 
-export const COIN = {
-  size: 24,
-  speed: 190,
-  speedPerLevel: 14,
-  interval: 1.4,
-  intervalJitter: 0.8,
-  points: 10,
-};
+/** Frames (seconds) the action freezes when a blow lands, and hitstun after it. */
+export const HITSTOP = { light: 0.05, heavy: 0.09, special: 0.13 };
+export const HITSTUN = 0.28;
+export const BLOCKSTUN = 0.16;
 
-/** Seconds of play per level, and the last level: speeds and spawn rates stop growing there. */
-export const LEVEL = { seconds: 12, max: 12 };
-
-/** How many falling things can exist at once; the pool is allocated once, at boot. */
-export const POOL_SIZE = 64;
+/** How hard the camera shakes on a hit, in pixels, and how fast it settles. */
+export const SHAKE = { light: 5, heavy: 9, special: 14 };
 
 export const PALETTE = {
-  backdrop: '#11141b',
-  sky: '#1b1f2a',
-  ground: '#2a3040',
-  player: '#4fc3f7',
-  block: '#e5534b',
-  coin: '#f2c94c',
-  panel: '#252b38',
-  text: '#eef1f5',
-  muted: '#8b93a3',
+  backdrop: '#0d0a14',
+  skyTop: '#2b1055',
+  skyMid: '#e2583e',
+  skyLow: '#f2a541',
+  sun: '#ffd97a',
+  temple: '#3a1f3d',
+  templeDark: '#2a1530',
+  floor: '#4a2c1e',
+  floorLine: '#5d3a26',
+  mat: '#7a4a2b',
+  matEdge: '#c98a3d',
+  garuda: '#e8b23a',
+  garudaDark: '#b3271e',
+  garudaSkin: '#f0c08a',
+  komodo: '#3fae6a',
+  komodoDark: '#14532d',
+  komodoSkin: '#c9e39a',
+  text: '#fff3d6',
+  muted: '#d8c9a8',
+  hpFull: '#7ed957',
+  hpLow: '#e5534b',
+  hpBack: '#241a20',
+  timer: '#ffd97a',
+  spark: '#ffe066',
+  sparkHot: '#ff7a3c',
+  panel: 'rgba(20, 10, 26, 0.88)',
+  ko: '#ff3b30',
 };
 
 export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 
-/** Where the best score is kept between visits (this browser only). */
-export const BEST_KEY = 'block-dodger.best';
+/** The two fighters: name, colours and the small stat twist that makes the match-up. */
+export const FIGHTERS = {
+  garuda: {
+    name: 'GARUDA',
+    fullName: 'Garuda — Pendekar Sayap Emas',
+    body: PALETTE.garuda,
+    dark: PALETTE.garudaDark,
+    skin: PALETTE.garudaSkin,
+    accent: '#ffd97a',
+    // Garuda is a touch quicker on his feet, a touch lighter in the punch.
+    speedMul: 1.08,
+    punchMul: 0.9,
+  },
+  komodo: {
+    name: 'KOMODO',
+    fullName: 'Komodo — Pendekar Sisik Hijau',
+    body: PALETTE.komodo,
+    dark: PALETTE.komodoDark,
+    skin: PALETTE.komodoSkin,
+    accent: '#8fe3a8',
+    // Komodo is slower but his blows land a little heavier.
+    speedMul: 0.94,
+    punchMul: 1.15,
+  },
+};
